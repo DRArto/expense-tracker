@@ -30,7 +30,7 @@ class TestExpenses(unittest.TestCase):
         self.assertEqual(t.total_minor(month="2026-12"), 635975)
         self.assertEqual(t.total_minor(category="food"), 209075)
         self.assertEqual(t.by_month(), {"2026-12": 635975})
-        self.assertEqual(list(t.by_category())[0], "food")
+        self.assertEqual(next(iter(t.by_category())), "food")
 
     def test_top_search_remove(self):
         t = demo()
@@ -48,6 +48,29 @@ class TestExpenses(unittest.TestCase):
             loaded = ExpenseTracker.load(path)
         self.assertEqual(loaded.total_minor(), t.total_minor())
         self.assertEqual(loaded.expenses[0].title, "Groceries")
+
+
+    def test_budgets_and_alerts(self):
+        t = demo()
+        t.set_budget("food", 2000)
+        t.set_budget("health", 2500)
+        status = {s["category"]: s for s in t.budget_status("2026-12")}
+        self.assertTrue(status["food"]["over"])
+        self.assertEqual(status["food"]["remaining_minor"], -9075)
+        self.assertFalse(status["health"]["over"])
+        self.assertEqual([a["category"] for a in t.alerts("2026-12")], ["food"])
+        with self.assertRaises(ValueError):
+            t.set_budget("luxury", 100)
+        with self.assertRaises(ValueError):
+            t.set_budget("food", 0)
+
+    def test_budgets_persist_and_old_json_loads(self):
+        t = demo()
+        t.set_budget("food", 2000)
+        loaded = ExpenseTracker.from_dict(t.to_dict())
+        self.assertEqual(loaded.budgets, {"food": 200000})
+        old = ExpenseTracker.from_dict({"expenses": []})
+        self.assertEqual(old.budgets, {})
 
 
 if __name__ == "__main__":

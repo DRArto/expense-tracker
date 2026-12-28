@@ -10,7 +10,8 @@ repository; the project list was inspiration only.
 - Money stored in integer minor units (paise/cents) — no float drift
 - Totals overall, per category and per month, with month/category filters
 - Biggest expenses, text search, and a readable summary
-- Save/load the whole tracker as JSON
+- Monthly category budgets with over-budget alerts, worst first
+- Save/load the whole tracker (including budgets) as JSON
 
 ## Run
 

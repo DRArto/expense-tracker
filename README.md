@@ -12,6 +12,7 @@ repository; the project list was inspiration only.
 - Biggest expenses, text search, and a readable summary
 - Monthly category budgets with over-budget alerts, worst first
 - Save/load the whole tracker (including budgets) as JSON
+- CSV export/import round-trip, with line numbers on bad rows
 
 ## Run
 

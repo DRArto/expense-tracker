@@ -6,6 +6,8 @@ Money is handled in integer minor units (paise/cents) to avoid float drift.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import date
@@ -129,6 +131,31 @@ class ExpenseTracker:
         for cat, total in self.by_category(month).items():
             lines.append(f"- {cat}: {fmt(total, self.symbol)}")
         return "\n".join(lines)
+
+    def export_csv(self, path=None) -> str:
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["title", "amount", "category", "day", "note"])
+        for e in self.expenses:
+            writer.writerow([e.title, f"{e.amount_minor / 100:.2f}",
+                             e.category, e.day, e.note])
+        text = buffer.getvalue()
+        if path:
+            Path(path).write_text(text, encoding="utf-8")
+        return text
+
+    def import_csv(self, path) -> int:
+        rows = list(csv.DictReader(io.StringIO(
+            Path(path).read_text(encoding="utf-8"))))
+        added = 0
+        for lineno, row in enumerate(rows, start=2):
+            try:
+                self.record(row["title"], float(row["amount"]),
+                            row["category"], row["day"], row.get("note", ""))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"bad CSV row at line {lineno}: {exc}") from exc
+            added += 1
+        return added
 
     def to_dict(self) -> dict:
         return {"symbol": self.symbol, "budgets": self.budgets,

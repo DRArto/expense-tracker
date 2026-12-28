@@ -73,5 +73,25 @@ class TestExpenses(unittest.TestCase):
         self.assertEqual(old.budgets, {})
 
 
+    def test_csv_round_trip(self):
+        t = demo()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "expenses.csv"
+            t.export_csv(path)
+            loaded = ExpenseTracker()
+            self.assertEqual(loaded.import_csv(path), 6)
+        self.assertEqual(loaded.total_minor(), t.total_minor())
+        self.assertEqual(loaded.expenses[0].note, "weekly shop")
+
+    def test_csv_bad_row_reports_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.csv"
+            path.write_text("title,amount,category,day,note\n"
+                            "Ok,10,food,2026-12-01,\n"
+                            "Bad,nope,food,2026-12-02,\n")
+            with self.assertRaisesRegex(ValueError, "line 3"):
+                ExpenseTracker().import_csv(path)
+
+
 if __name__ == "__main__":
     unittest.main()

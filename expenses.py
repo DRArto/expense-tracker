@@ -59,6 +59,7 @@ class ExpenseTracker:
     def __init__(self, symbol: str = "₹") -> None:
         self.symbol = symbol
         self.expenses: list[Expense] = []
+        self.budgets: dict[str, int] = {}
 
     def add(self, expense: Expense) -> Expense:
         self.expenses.append(expense)
@@ -101,21 +102,43 @@ class ExpenseTracker:
             out = [e for e in out if e.day.startswith(month)]
         return out
 
+    def set_budget(self, category: str, amount: float) -> None:
+        category = category.strip().lower()
+        if category not in CATEGORIES:
+            raise ValueError(f"unknown category: {category}")
+        self.budgets[category] = to_minor(amount)
+
+    def budget_status(self, month: str) -> list[dict]:
+        status = []
+        for category, limit in sorted(self.budgets.items()):
+            spent = self.total_minor(category=category, month=month)
+            status.append({"category": category, "spent_minor": spent,
+                           "limit_minor": limit,
+                           "remaining_minor": limit - spent,
+                           "over": spent > limit})
+        return status
+
+    def alerts(self, month: str) -> list[dict]:
+        over = [s for s in self.budget_status(month) if s["over"]]
+        return sorted(over, key=lambda s: s["remaining_minor"])
+
     def summary(self, month=None) -> str:
-        lines = [f"Total: {fmt(self.total_minor(month=month), self.symbol)}"
-                 f" across {len(self._filter(month=month))} expenses"]
+        count = len(self._filter(month=month))
+        total = fmt(self.total_minor(month=month), self.symbol)
+        lines = [f"Total: {total} across {count} expenses"]
         for cat, total in self.by_category(month).items():
             lines.append(f"- {cat}: {fmt(total, self.symbol)}")
         return "\n".join(lines)
 
     def to_dict(self) -> dict:
-        return {"symbol": self.symbol,
+        return {"symbol": self.symbol, "budgets": self.budgets,
                 "expenses": [asdict(e) for e in self.expenses]}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "ExpenseTracker":
+    def from_dict(cls, data: dict) -> ExpenseTracker:
         tracker = cls(data.get("symbol", "₹"))
         tracker.expenses = [Expense(**e) for e in data.get("expenses", [])]
+        tracker.budgets = {c: int(v) for c, v in data.get("budgets", {}).items()}
         return tracker
 
     def save(self, path) -> None:
@@ -123,7 +146,7 @@ class ExpenseTracker:
                               encoding="utf-8")
 
     @classmethod
-    def load(cls, path) -> "ExpenseTracker":
+    def load(cls, path) -> ExpenseTracker:
         return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
